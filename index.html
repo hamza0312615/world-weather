@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="An interactive geographic weather and elevation exploration dashboard featuring real-time data, forecasts, local clocks, and custom map tools.">
+  <title>World Weather & Elevation Explorer</title>
+
+  <!-- Google Fonts (Outfit & Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Fullscreen Interactive Map -->
+  <div id="map"></div>
+
+  <!-- Empty State Overlay -->
+  <div id="empty-state" class="empty-state">
+    <div class="empty-state-content">
+      <div class="empty-state-icon">🌍</div>
+      <h1>Explore the World</h1>
+      <p>Click anywhere on the map or search for a location to discover its real-time weather, elevation, local time, and forecasts.</p>
+      <button id="empty-state-search-btn" class="btn btn-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+        Search a Location
+      </button>
+    </div>
+  </div>
+
+  <!-- Floating Header -->
+  <header class="floating-header">
+    <div class="header-logo" id="header-logo-btn">
+      <span class="logo-icon">🌍</span>
+      <span class="logo-text">World Explorer</span>
+    </div>
+
+    <!-- Search Input & Autocomplete Suggestions -->
+    <div class="search-container">
+      <div class="search-bar">
+        <span class="search-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+        </span>
+        <input type="text" id="search-input" placeholder="Search city, country, landmark..." aria-label="Search city, country or landmark" autocomplete="off">
+        <button id="search-clear-btn" class="search-clear-btn hidden" aria-label="Clear search">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+        <div id="search-loading" class="search-loader hidden"></div>
+      </div>
+      <!-- Suggestions Dropdown -->
+      <ul id="suggestions-dropdown" class="suggestions-list hidden" role="listbox" aria-label="Search suggestions"></ul>
+    </div>
+
+    <div class="header-controls">
+      <button id="btn-my-location" class="header-btn" title="Go to My Location" aria-label="Go to My location">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1.5c0-.83-.67-1.5-1.5-1.5S10 .67 10 1.5v1.56A8.994 8.994 0 003.06 11H1.5c-.83 0-1.5.67-1.5 1.5S.67 14 1.5 14h1.56A8.994 8.994 0 0010 20.94V22.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5v-1.56A8.994 8.994 0 0020.94 14H22.5c.83 0 1.5-.67 1.5-1.5s-.67-1.5-1.5-1.5h-1.56z" /></svg>
+      </button>
+      <button id="btn-favorites" class="header-btn" title="Favorites" aria-label="Open saved locations">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.908c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
+      </button>
+      <button id="btn-settings" class="header-btn" title="Settings" aria-label="Settings">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Sidebar / Drawers (Favorites, Recents, Settings) -->
+  <aside id="sidebar-favorites" class="sidebar-drawer hidden">
+    <div class="drawer-header">
+      <h2>⭐ Saved Locations</h2>
+      <button class="drawer-close-btn" aria-label="Close panel">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="drawer-content">
+      <ul id="favorites-list" class="drawer-item-list"></ul>
+      <div id="favorites-empty" class="drawer-empty-state">
+        <p>No saved locations yet.</p>
+        <p class="subtext">Click the star icon on any selected location to save it.</p>
+      </div>
+
+      <div class="divider"></div>
+
+      <h3>🕘 Recent Places</h3>
+      <ul id="recent-locations-list" class="drawer-item-list"></ul>
+      <div id="recents-empty" class="drawer-empty-state">
+        <p>No recent history.</p>
+      </div>
+    </div>
+  </aside>
+
+  <aside id="sidebar-settings" class="sidebar-drawer hidden">
+    <div class="drawer-header">
+      <h2>⚙️ Settings</h2>
+      <button class="drawer-close-btn" aria-label="Close panel">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="drawer-content">
+      <div class="settings-group">
+        <h3>Temperature Unit</h3>
+        <div class="toggle-group" id="setting-temp">
+          <button class="toggle-btn active" data-value="C">Celsius (°C)</button>
+          <button class="toggle-btn" data-value="F">Fahrenheit (°F)</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Wind Unit</h3>
+        <div class="toggle-group" id="setting-wind">
+          <button class="toggle-btn active" data-value="kmh">km/h</button>
+          <button class="toggle-btn" data-value="mph">mph</button>
+          <button class="toggle-btn" data-value="ms">m/s</button>
+          <button class="toggle-btn" data-value="knots">knots</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Elevation Unit</h3>
+        <div class="toggle-group" id="setting-elevation">
+          <button class="toggle-btn active" data-value="m">Meters (m)</button>
+          <button class="toggle-btn" data-value="ft">Feet (ft)</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Map Appearance</h3>
+        <div class="toggle-group" id="setting-theme">
+          <button class="toggle-btn active" data-value="dark">Dark Theme</button>
+          <button class="toggle-btn" data-value="standard">Standard OSM</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Animations</h3>
+        <div class="toggle-group" id="setting-animations">
+          <button class="toggle-btn active" data-value="on">On</button>
+          <button class="toggle-btn" data-value="off">Off</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Floating Panel (Desktop) / Bottom Sheet (Mobile) -->
+  <main id="info-panel" class="info-panel hidden">
+    <!-- Pull bar for mobile bottom sheet swipe/drag indication -->
+    <div class="bottom-sheet-handler">
+      <div class="drag-bar"></div>
+    </div>
+
+    <!-- Info Panel Header -->
+    <div class="panel-header">
+      <div class="location-title">
+        <h1 id="panel-location-name">Custom Location</h1>
+        <div class="location-sub" id="panel-location-sub">Coordinates Selected</div>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-save-favorite" class="action-circle-btn" title="Add to Favorites" aria-label="Toggle favorite status">
+          <svg class="star-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.908c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
+        </button>
+        <button id="btn-share" class="action-circle-btn" title="Share Location" aria-label="Share location url">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 10.742l4.316 2.466m0 0a3 3 0 11-.822-2.124l-4.316-2.466m0 0a3 3 0 11.756-2.072l4.321 2.47m0 0a3 3 0 11-.756 2.072" /></svg>
+        </button>
+        <button id="btn-close-panel" class="action-circle-btn close-btn" title="Close Panel" aria-label="Dismiss panel">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Content Body -->
+    <div class="panel-body">
+      <!-- Section 1: Weather Hero -->
+      <section class="card weather-hero-card skeleton-container" id="weather-hero-section">
+        <div class="skeleton-shimmer"></div>
+        <div class="real-content hidden-skeleton">
+          <div class="hero-top">
+            <span id="hero-weather-icon" class="hero-emoji">☀️</span>
+            <div class="hero-temperature">
+              <span id="hero-temp-val">--</span><span class="temp-degree">°</span>
+            </div>
+          </div>
+          <div class="hero-details">
+            <div id="hero-weather-desc" class="weather-condition">Loading Weather...</div>
+            <div class="apparent-temp">Feels like <span id="hero-feels-like">--</span>°</div>
+          </div>
+          <div class="update-meta">
+            <span id="update-timestamp">Updated just now</span>
+            <button id="btn-refresh" class="refresh-btn" title="Refresh weather data" aria-label="Refresh weather data">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121 12h-4.5" /></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grid: Coordinates, Elevation, Local Time -->
+      <div class="info-grid-row">
+        <!-- Coordinates & Copy -->
+        <section class="card widget-card flex-col justify-between">
+          <div class="widget-header">
+            <span class="widget-icon">📍</span>
+            <h4>Coordinates</h4>
+          </div>
+          <div class="widget-body">
+            <div class="coord-item">
+              <span class="label">Lat</span>
+              <span id="val-latitude" class="value font-mono">--</span>
+            </div>
+            <div class="coord-item">
+              <span class="label">Lng</span>
+              <span id="val-longitude" class="value font-mono">--</span>
+            </div>
+          </div>
+          <button id="btn-copy-coords" class="btn btn-secondary font-sm w-full mt-2" aria-label="Copy latitude and longitude">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+            <span id="copy-btn-text">Copy Coordinates</span>
+          </button>
+        </section>
+
+        <!-- Elevation Widget -->
+        <section class="card widget-card flex-col justify-between skeleton-container" id="elevation-widget">
+          <div class="skeleton-shimmer"></div>
+          <div class="real-content hidden-skeleton flex-col justify-between h-full">
+            <div class="widget-header">
+              <span class="widget-icon" id="elevation-icon">⛰️</span>
+              <h4>Elevation</h4>
+            </div>
+            <div class="widget-body">
+              <div class="elevation-number-display">
+                <span id="val-elevation" class="value">--</span>
+                <span id="val-elevation-unit" class="unit">m</span>
+              </div>
+              <div id="elevation-context" class="elevation-context-label">Sea Level</div>
+            </div>
+            <!-- Elevation Visualizer Mini Chart SVG -->
+            <div class="elevation-visualizer-container">
+              <svg id="elevation-svg" viewBox="0 0 100 30" preserveAspectRatio="none">
+                <!-- Grid base -->
+                <line x1="0" y1="26" x2="100" y2="26" class="visualizer-sea-level" />
+                <!-- Sloped curve -->
+                <path d="M 0 26 Q 50 26 100 26" class="visualizer-terrain" id="visualizer-terrain-path" />
+                <!-- Indicator dot -->
+                <circle cx="50" cy="26" r="3" class="visualizer-indicator" id="visualizer-indicator-dot" />
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <!-- Local Time -->
+        <section class="card widget-card flex-col justify-between skeleton-container" id="time-widget">
+          <div class="skeleton-shimmer"></div>
+          <div class="real-content hidden-skeleton flex-col justify-between h-full">
+            <div class="widget-header">
+              <span class="widget-icon">🕐</span>
+              <h4>Local Time</h4>
+            </div>
+            <div class="widget-body">
+              <div id="val-local-time" class="time-value">--:-- --</div>
+              <div id="val-local-date" class="date-value">--</div>
+            </div>
+            <div class="timezone-footer">
+              <div id="val-timezone-name" class="tz-name">UTC</div>
+              <div id="val-timezone-offset" class="tz-offset">UTC+00:00</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Distance Widget (Only shown if geolocation is authorized) -->
+      <section id="distance-card" class="card distance-card hidden">
+        <span class="dist-icon">📏</span>
+        <div class="dist-details">
+          <span class="dist-label">Distance from your position</span>
+          <span id="val-distance" class="dist-value">-- km</span>
+        </div>
+      </section>
+
+      <!-- Sunrise/Sunset Card -->
+      <section class="card sunrise-sunset-card skeleton-container" id="sun-widget">
+        <div class="skeleton-shimmer"></div>
+        <div class="real-content hidden-skeleton">
+          <div class="sun-times-row">
+            <div class="sun-time-box">
+              <span class="sun-icon">🌅</span>
+              <div class="sun-box-meta">
+                <span class="label">Sunrise</span>
+                <span id="val-sunrise" class="value">--:-- AM</span>
+              </div>
+            </div>
+            <div class="sun-time-box">
+              <span class="sun-icon">🌇</span>
+              <div class="sun-box-meta">
+                <span class="label">Sunset</span>
+                <span id="val-sunset" class="value">--:-- PM</span>
+              </div>
+            </div>
+          </div>
+          <div class="sun-info-row">
+            <div class="sun-info-item">
+              <span class="label">☀️ Day Length</span>
+              <span id="val-day-length" class="value">--</span>
+            </div>
+            <div class="sun-info-item" id="golden-hour-container">
+              <span class="label">🌅 Golden Hour</span>
+              <span id="val-golden-hour" class="value">--</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Expandable Hourly Forecast -->
+      <section class="card forecast-section">
+        <div class="forecast-header">
+          <h3>🕒 24-Hour Forecast</h3>
+        </div>
+        <div class="hourly-chart-wrapper hidden" id="hourly-chart-container">
+          <!-- Light temperature visual trend overlay using SVG -->
+          <svg id="hourly-temp-svg" viewBox="0 0 480 40" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="hourly-forecast-row scrollable-row" id="hourly-forecast-list">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- 7-Day Forecast -->
+      <section class="card forecast-section">
+        <div class="forecast-header">
+          <h3>📆 7-Day Forecast</h3>
+        </div>
+        <div class="daily-forecast-list" id="daily-forecast-list">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- Weather Grid Details -->
+      <section class="card details-section">
+        <h3>ℹ️ Weather details</h3>
+        <div class="details-grid">
+          <!-- Row 1 -->
+          <div class="detail-box">
+            <span class="icon">💧</span>
+            <div class="meta">
+              <span class="label">Humidity</span>
+              <span id="detail-humidity" class="value">--</span>
+            </div>
+          </div>
+          <div class="detail-box">
+            <span class="icon">☁️</span>
+            <div class="meta">
+              <span class="label">Cloud Cover</span>
+              <span id="detail-clouds" class="value">--</span>
+            </div>
+          </div>
+          <div class="detail-box">
+            <span class="icon">🌬️</span>
+            <div class="meta">
+              <span class="label">Pressure</span>
+              <span id="detail-pressure" class="value">--</span>
+            </div>
+          </div>
+          <!-- Row 2 -->
+          <div class="detail-box">
+            <span class="icon">👁️</span>
+            <div class="meta">
+              <span class="label">Visibility</span>
+              <span id="detail-visibility" class="value">--</span>
+            </div>
+          </div>
+          <div class="detail-box">
+            <span class="icon">☀️</span>
+            <div class="meta">
+              <span class="label">UV Index</span>
+              <span id="detail-uv" class="value">--</span>
+            </div>
+          </div>
+          <div class="detail-box">
+            <span class="icon">🌧️</span>
+            <div class="meta">
+              <span class="label">Precipitation</span>
+              <span id="detail-precip" class="value">--</span>
+            </div>
+          </div>
+          <!-- Row 3 -->
+          <div class="detail-box">
+            <span class="icon">💨</span>
+            <div class="meta">
+              <span class="label">Wind Speed</span>
+              <span id="detail-wind" class="value">--</span>
+            </div>
+          </div>
+          <div class="detail-box">
+            <span class="icon">🧭</span>
+            <div class="meta">
+              <span class="label">Wind Direction</span>
+              <span id="detail-wind-dir" class="value">--</span>
+            </div>
+          </div>
+          <div class="detail-box">
+            <span class="icon">🌬️</span>
+            <div class="meta">
+              <span class="label">Wind Gusts</span>
+              <span id="detail-wind-gusts" class="value">--</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Overlay/Modals/Toasts -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Custom Map Reset Control & Crosshair Button -->
+  <div class="map-extra-controls">
+    <button id="map-control-reset" class="map-btn" title="Reset World View" aria-label="Reset world view">🌍</button>
+    <button id="map-control-crosshair" class="map-btn" title="Toggle Precision Mode (Crosshair)" aria-label="Toggle precision center mode">🎯</button>
+  </div>
+
+  <!-- Precision Mode Crosshair Overlay -->
+  <div id="map-crosshair" class="map-crosshair hidden">
+    <div class="crosshair-center"></div>
+    <button id="map-crosshair-select" class="btn btn-primary crosshair-select-btn">Select Center</button>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- App JS Logic -->
+  <script src="script.js"></script>
+</body>
+</html>
